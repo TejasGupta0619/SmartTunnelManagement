@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Tunnel Management System</title>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="./index.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div class="header-left">
+          <h1><i class="fas fa-tunnel"></i> Smart Tunnel Management System</h1>
+          <p>Real-time monitoring and control via Web Serial API</p>
+        </div>
+        <div class="header-right">
+          <div class="status-indicator">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">Disconnected</span>
+          </div>
+          <div class="control-buttons">
+            <button class="btn btn-primary" id="connectButton">
+              <i class="fas fa-plug"></i> Connect Serial
+            </button>
+            <button class="btn btn-danger" id="disconnectButton" disabled>
+              <i class="fas fa-times"></i> Disconnect
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="dashboard">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <i class="fas fa-digital-tachograph"></i> Tunnel Visualization
+            </h2>
+          </div>
+
+          <div class="vehicle-counter">
+            <div class="counter-value" id="vehicleCount">0</div>
+            <div class="counter-label">Vehicles in Tunnel</div>
+          </div>
+
+          <div class="tunnel-container">
+            <div class="tunnel">
+              <div class="tunnel-road">
+                <div class="road-markings"></div>
+              </div>
+              <div class="tunnel-lights" id="tunnelLights"></div>
+              <div id="vehiclesContainer"></div>
+              <div class="sensor ultrasonic" title="Ultrasonic Sensor (Entry)">
+                <i class="fas fa-wave-square"></i>
+              </div>
+              <div class="sensor ir" title="IR Sensor (Exit)">
+                <i class="fas fa-infinity"></i>
+              </div>
+            </div>
+          </div>
+
+          <div class="status-grid">
+            <div class="status-card">
+              <div class="status-light green" id="greenLight">
+                <i class="fas fa-lightbulb"></i>
+              </div>
+              <div class="status-label">Green Light</div>
+              <div class="status-value" id="greenStatus">OFF</div>
+            </div>
+            <div class="status-card">
+              <div class="status-light white" id="whiteLight">
+                <i class="fas fa-lightbulb"></i>
+              </div>
+              <div class="status-label">White Light</div>
+              <div class="status-value" id="whiteStatus">OFF</div>
+            </div>
+            <div class="status-card">
+              <div class="status-light blue" id="blueLight">
+                <i class="fas fa-lightbulb"></i>
+              </div>
+              <div class="status-label">Blue Light</div>
+              <div class="status-value" id="blueStatus">OFF</div>
+            </div>
+            <div class="status-card">
+              <div class="status-light yellow" id="yellowLight">
+                <i class="fas fa-lightbulb"></i>
+              </div>
+              <div class="status-label">Street Light (Yellow)</div>
+              <div class="status-value" id="yellowStatus">OFF</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">
+              <i class="fas fa-sensor"></i> Sensor Readings
+            </h2>
+          </div>
+
+          <div class="sensor-grid">
+            <div class="sensor-card">
+              <div class="sensor-label">
+                <i class="fas fa-ruler"></i> Ultrasonic Distance
+              </div>
+              <div class="sensor-value" id="ultrasonicDistance">-- cm</div>
+              <div class="sensor-label">Range: 0-812 cm</div>
+            </div>
+
+            <div class="sensor-card">
+              <div class="sensor-label">
+                <i class="fas fa-infinity"></i> IR Sensor
+              </div>
+              <div class="sensor-value" id="irSensor">--</div>
+              <div class="sensor-label">0 = Obstacle, 1 = Clear</div>
+            </div>
+
+            <div class="sensor-card">
+              <div class="sensor-label">
+                <i class="fas fa-sun"></i> LDR (Light Sensor)
+              </div>
+              <div class="sensor-value" id="ldrValue">--</div>
+              <div class="sensor-label">Ambient light level (0-1023)</div>
+            </div>
+
+            <div class="sensor-card">
+              <div class="sensor-label">
+                <i class="fas fa-car"></i> Vehicle Count
+              </div>
+              <div class="sensor-value" id="vehicleCountSensor">0</div>
+              <div class="sensor-label">Current vehicles in tunnel</div>
+            </div>
+
+            <div class="sensor-card">
+              <div class="sensor-label">
+                <i class="fas fa-traffic-light"></i> Tunnel Status
+              </div>
+              <div class="sensor-value" id="tunnelStatus">Empty</div>
+              <div class="sensor-label">Empty / In Use / Full</div>
+            </div>
+
+            <div class="sensor-card">
+              <div class="sensor-label">
+                <i class="fas fa-moon"></i> Day/Night Mode
+              </div>
+              <div class="sensor-value" id="dayNightStatus">Day</div>
+              <div class="sensor-label">Based on LDR reading</div>
+            </div>
+          </div>
+
+          <div class="panel-header" style="margin-top: 25px">
+            <h2 class="panel-title">
+              <i class="fas fa-sliders-h"></i> Connection Settings
+            </h2>
+          </div>
+
+          <div class="controls-grid">
+            <div class="control-card">
+              <h3><i class="fas fa-cog"></i> Serial Port Settings</h3>
+              <div class="baud-rate-selector">
+                <span class="setting-label">Baud Rate:</span>
+                <select id="baudRate">
+                  <option value="9600" selected>9600</option>
+                  <option value="19200">19200</option>
+                  <option value="38400">38400</option>
+                  <option value="57600">57600</option>
+                  <option value="115200">115200</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="control-card">
+              <h3><i class="fas fa-tasks"></i> System Actions</h3>
+              <div class="setting-row">
+                <button class="btn btn-warning" id="clearLogsButton">
+                  <i class="fas fa-trash"></i> Clear Logs
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <i class="fas fa-clipboard-list"></i> System Logs
+          </h2>
+        </div>
+        <div class="logs-container" id="logContainer"></div>
+      </div>
+
+      <div class="notification" id="notification">
+        <i class="fas fa-info-circle"></i>
+        <div id="notificationText"></div>
+        <span class="close-notification" onclick="closeNotification()">✕</span>
+      </div>
+    </div>
+
+    <script>
+      // Check Web Serial API support
+      if (!navigator.serial) {
+        alert(
+          "Web Serial API not supported in this browser. Please use Chrome, Edge, or Opera."
+        );
+      }
+
+      // DOM elements
+      const connectButton = document.getElementById("connectButton");
+      const disconnectButton = document.getElementById("disconnectButton");
+      const statusDot = document.getElementById("statusDot");
+      const statusText = document.getElementById("statusText");
+      const logContainer = document.getElementById("logContainer");
+      const tunnelLights = document.getElementById("tunnelLights");
+      const vehiclesContainer = document.getElementById("vehiclesContainer");
+      const notification = document.getElementById("notification");
+      const notificationText = document.getElementById("notificationText");
+      const vehicleCount = document.getElementById("vehicleCount");
+      const vehicleCountSensor = document.getElementById("vehicleCountSensor");
+      const ultrasonicDistance = document.getElementById("ultrasonicDistance");
+      const irSensor = document.getElementById("irSensor");
+      const ldrValue = document.getElementById("ldrValue");
+      const tunnelStatus = document.getElementById("tunnelStatus");
+      const dayNightStatus = document.getElementById("dayNightStatus");
+      const greenLight = document.getElementById("greenLight");
+      const whiteLight = document.getElementById("whiteLight");
+      const blueLight = document.getElementById("blueLight");
+      const yellowLight = document.getElementById("yellowLight");
+      const greenStatus = document.getElementById("greenStatus");
+      const whiteStatus = document.getElementById("whiteStatus");
+      const blueStatus = document.getElementById("blueStatus");
+      const yellowStatus = document.getElementById("yellowStatus");
+      const clearLogsButton = document.getElementById("clearLogsButton");
+      const baudRate = document.getElementById("baudRate");
+
+      // Serial port variables
+      let port;
+      let reader;
+      let writer;
+      let isConnected = false;
+      let readLoopRunning = false;
+
+      // Data variables
+      let currentVehicleCount = 0;
+      let lastVehicleCount = 0;
+      let currentUltrasonicDistance = 0;
+      let currentIRValue = 1;
+      let currentLDRValue = 1023;
+      let vehicleIdCounter = 0;
+
+      // Initialize tunnel lights
+      for (let i = 0; i < 10; i++) {
+        const light = document.createElement("div");
+        light.className = "tunnel-light blue";
+        tunnelLights.appendChild(light);
+      }
+
+      // Event listeners
+      connectButton.addEventListener("click", connectSerial);
+      disconnectButton.addEventListener("click", disconnectSerial);
+      clearLogsButton.addEventListener("click", clearLogs);
+
+      // Connect to serial port
+      async function connectSerial() {
+        try {
+          const selectedBaudRate = parseInt(baudRate.value);
+
+          port = await navigator.serial.requestPort();
+          await port.open({ baudRate: selectedBaudRate });
+
+          const textDecoder = new TextDecoderStream();
+          const readableStreamClosed = port.readable.pipeTo(
+            textDecoder.writable
+          );
+          reader = textDecoder.readable.getReader();
+
+          const textEncoder = new TextEncoderStream();
+          const writableStreamClosed = textEncoder.readable.pipeTo(
+            port.writable
+          );
+          writer = textEncoder.writable.getWriter();
+
+          isConnected = true;
+          readLoopRunning = true;
+
+          statusDot.classList.add("connected");
+          statusText.textContent = "Connected";
+          connectButton.disabled = true;
+          disconnectButton.disabled = false;
+
+          logMessage(
+            "✓ Connected to Arduino at " + selectedBaudRate + " baud",
+            "success"
+          );
+          showNotification(
+            "Successfully connected to Smart Tunnel System!",
+            "success"
+          );
+
+          readSerialData();
+        } catch (error) {
+          logMessage("✗ Connection error: " + error, "error");
+          showNotification("Connection error: " + error, "alert");
+        }
+      }
+
+      // Disconnect from serial port
+      async function disconnectSerial() {
+        try {
+          readLoopRunning = false;
+
+          if (reader) {
+            await reader.cancel();
+            reader = null;
+          }
+
+          if (writer) {
+            await writer.close();
+            writer = null;
+          }
+
+          if (port) {
+            await port.close();
+            port = null;
+          }
+
+          isConnected = false;
+          statusDot.classList.remove("connected");
+          statusText.textContent = "Disconnected";
+          connectButton.disabled = false;
+          disconnectButton.disabled = true;
+
+          logMessage("✓ Disconnected from Arduino", "success");
+          showNotification("Disconnected from Smart Tunnel System", "warning");
+        } catch (error) {
+          logMessage("✗ Disconnect error: " + error, "error");
+          showNotification("Disconnect error: " + error, "alert");
+        }
+      }
+
+      // Read serial data
+      async function readSerialData() {
+        let buffer = "";
+
+        try {
+          while (readLoopRunning && reader) {
+            const { value, done } = await reader.read();
+            if (done) {
+              break;
+            }
+
+            buffer += value;
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
+
+            for (const line of lines) {
+              if (line.trim()) {
+                processSerialData(line.trim());
+              }
+            }
+          }
+        } catch (error) {
+          if (error.name !== "NetworkError") {
+            logMessage("✗ Read error: " + error, "error");
+          }
+        }
+      }
+
+      // Process received data
+      function processSerialData(data) {
+        logMessage("← " + data);
+
+        try {
+          // Parse g_distance
+          const distanceMatch = data.match(/g_distance:\s*([\d.]+)/);
+          if (distanceMatch) {
+            currentUltrasonicDistance = parseFloat(distanceMatch[1]);
+            ultrasonicDistance.textContent =
+              currentUltrasonicDistance.toFixed(2) + " cm";
+          }
+
+          // Parse l_IR
+          const irMatch = data.match(/l_IR\s*:\s*(\d)/);
+          if (irMatch) {
+            currentIRValue = parseInt(irMatch[1]);
+            irSensor.textContent = currentIRValue === 0 ? "Obstacle" : "Clear";
+          }
+
+          // Parse g_VehicleCount
+          const vehicleCountMatch = data.match(/g_VehicleCount\s*:\s*(\d+)/);
+          if (vehicleCountMatch) {
+            const newCount = parseInt(vehicleCountMatch[1]);
+
+            if (newCount > lastVehicleCount) {
+              addVehicle();
+            } else if (newCount < lastVehicleCount) {
+              removeVehicle();
+            }
+
+            currentVehicleCount = newCount;
+            lastVehicleCount = newCount;
+            updateVehicleCounter();
+          }
+
+          // Parse GR_BB (Green light)
+          const grBBMatch = data.match(/GR_BB\s*:\s*(\d)/);
+          if (grBBMatch) {
+            updateLightStatus("green", parseInt(grBBMatch[1]) === 1);
+          }
+
+          // Parse BL_BB (Blue light)
+          const blBBMatch = data.match(/BL_BB\s*:\s*(\d)/);
+          if (blBBMatch) {
+            updateLightStatus("blue", parseInt(blBBMatch[1]) === 1);
+          }
+
+          // Parse WH_BB (White light)
+          const whBBMatch = data.match(/WH_BB\s*:\s*(\d)/);
+          if (whBBMatch) {
+            updateLightStatus("white", parseInt(whBBMatch[1]) === 1);
+          }
+
+          // Parse YY_BB (Yellow street light)
+          const yyBBMatch = data.match(/YY_BB\s*:\s*(\d)/);
+          if (yyBBMatch) {
+            updateLightStatus("yellow", parseInt(yyBBMatch[1]) === 1);
+          }
+
+          // Parse LDR
+          const ldrMatch = data.match(/LDR\s*:\s*([\d.]+)/);
+          if (ldrMatch) {
+            currentLDRValue = parseFloat(ldrMatch[1]);
+            ldrValue.textContent = currentLDRValue.toFixed(0);
+
+            // Update day/night status
+            if (currentLDRValue <= 990) {
+              dayNightStatus.textContent = "Night";
+              dayNightStatus.style.color = "#34495e";
+            } else {
+              dayNightStatus.textContent = "Day";
+              dayNightStatus.style.color = "#f39c12";
+            }
+          }
+
+          // Check for errors
+          if (data.includes("Error")) {
+            logMessage("⚠ " + data, "error");
+          }
+        } catch (error) {
+          logMessage("✗ Parse error: " + error, "error");
+        }
+      }
+
+      // Add vehicle to visualization
+      function addVehicle() {
+        const vehicle = document.createElement("div");
+        vehicle.className = "vehicle";
+        vehicle.id = "vehicle-" + ++vehicleIdCounter;
+        vehicle.textContent = "V" + vehicleIdCounter;
+        vehicle.style.left = "10%";
+
+        vehiclesContainer.appendChild(vehicle);
+
+        setTimeout(() => {
+          vehicle.style.left = "85%";
+        }, 100);
+
+        setTimeout(() => {
+          if (vehicle.parentNode) {
+            vehicle.parentNode.removeChild(vehicle);
+          }
+        }, 4500);
+
+        logMessage(
+          "🚗 Vehicle entered tunnel (Total: " + currentVehicleCount + ")"
+        );
+      }
+
+      // Remove vehicle from counter
+      function removeVehicle() {
+        logMessage(
+          "🚗 Vehicle exited tunnel (Total: " + currentVehicleCount + ")"
+        );
+      }
+
+      // Update vehicle counter display
+      function updateVehicleCounter() {
+        vehicleCount.textContent = currentVehicleCount;
+        vehicleCountSensor.textContent = currentVehicleCount;
+
+        if (currentVehicleCount === 0) {
+          tunnelStatus.textContent = "Empty";
+          tunnelStatus.style.color = "#2ecc71";
+        } else if (currentVehicleCount >= 2) {
+          tunnelStatus.textContent = "Full";
+          tunnelStatus.style.color = "#e74c3c";
+        } else {
+          tunnelStatus.textContent = "In Use";
+          tunnelStatus.style.color = "#f39c12";
+        }
+
+        updateTunnelLights();
+      }
+
+      // Update light status
+      function updateLightStatus(light, isOn) {
+        const lightElement = document.getElementById(light + "Light");
+        const statusElement = document.getElementById(light + "Status");
+
+        if (lightElement && statusElement) {
+          if (isOn) {
+            lightElement.classList.remove("off");
+            statusElement.textContent = "ON";
+          } else {
+            lightElement.classList.add("off");
+            statusElement.textContent = "OFF";
+          }
+        }
+      }
+
+      // Update tunnel lights based on status
+      function updateTunnelLights() {
+        const lights = document.querySelectorAll(".tunnel-light");
+
+        lights.forEach((light) => {
+          if (currentVehicleCount === 0) {
+            light.className = "tunnel-light blue";
+          } else if (currentVehicleCount >= 2) {
+            light.className = "tunnel-light red";
+          } else {
+            light.className = "tunnel-light white";
+          }
+        });
+      }
+
+      // Clear logs
+      function clearLogs() {
+        logContainer.innerHTML = "";
+        logMessage("✓ Logs cleared", "success");
+      }
+
+      // Show notification
+      function showNotification(message, type = "info") {
+        notificationText.textContent = message;
+        notification.className = "notification " + type;
+        notification.classList.add("show");
+
+        setTimeout(() => {
+          closeNotification();
+        }, 5000);
+      }
+
+      // Close notification
+      function closeNotification() {
+        notification.classList.remove("show");
+      }
+
+      // Log message
+      function logMessage(message, type = "") {
+        const entry = document.createElement("div");
+        entry.className = "log-entry";
+
+        const time = document.createElement("div");
+        time.className = "log-time";
+        time.textContent = new Date().toLocaleTimeString();
+
+        const msg = document.createElement("div");
+        msg.className = "log-message" + (type ? " " + type : "");
+        msg.textContent = message;
+
+        entry.appendChild(time);
+        entry.appendChild(msg);
+
+        logContainer.appendChild(entry);
+        logContainer.scrollTop = logContainer.scrollHeight;
+
+        // Keep only last 100 logs
+        while (logContainer.children.length > 100) {
+          logContainer.removeChild(logContainer.firstChild);
+        }
+      }
+
+      // Initial welcome message
+      setTimeout(() => {
+        showNotification("Welcome to smart tunnel monitoring system !", "info");
+      }, 1000);
+    </script>
+  </body>
+</html>
